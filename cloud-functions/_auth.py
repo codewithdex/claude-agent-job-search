@@ -67,6 +67,9 @@ def public_user(record: dict) -> dict:
         "name": record.get("name"),
         "createdAt": record.get("createdAt"),
         "lastLoginAt": record.get("lastLoginAt"),
+        # Plan fields (see _billing.py). Missing on older records → 'free'.
+        "plan": record.get("plan") or "free",
+        "planExpiresAt": record.get("planExpiresAt"),
     }
 
 

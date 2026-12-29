@@ -6,6 +6,7 @@ import {
   registerAccount,
   updateProfileName,
 } from '../auth';
+import { redeemPromo } from '../jobs';
 import { useT } from '../i18n';
 import styles from './AuthPanel.module.css';
 
@@ -37,6 +38,8 @@ export default function AuthPanel({ auth, onAuth, onProfileUpdate, onLogout, onC
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [nameDraft, setNameDraft] = useState(auth?.user.name ?? '');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoMsg, setPromoMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -78,6 +81,23 @@ export default function AuthPanel({ auth, onAuth, onProfileUpdate, onLogout, onC
     try {
       const user = await updateProfileName(auth.token, nameDraft.trim());
       onProfileUpdate(user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const redeem = async () => {
+    if (!auth || busy || !promoCode.trim()) return;
+    setBusy(true);
+    setError('');
+    setPromoMsg('');
+    try {
+      const result = await redeemPromo(auth.token, promoCode.trim());
+      onProfileUpdate(result.user);
+      setPromoMsg(result.message);
+      setPromoCode('');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -130,6 +150,12 @@ export default function AuthPanel({ auth, onAuth, onProfileUpdate, onLogout, onC
 
             <div className={styles.rows}>
               <div className={styles.row}>
+                <span className={styles.rowLabel}>{t('auth.plan')}</span>
+                <span className={`${styles.rowValue} ${auth.user.plan === 'paid' ? styles.planPaid : ''}`}>
+                  {auth.user.plan === 'paid' ? t('auth.planPaid') : t('auth.planFree')}
+                </span>
+              </div>
+              <div className={styles.row}>
                 <span className={styles.rowLabel}>{t('auth.memberSince')}</span>
                 <span className={styles.rowValue}>{formatDate(auth.user.createdAt, lang)}</span>
               </div>
@@ -138,6 +164,29 @@ export default function AuthPanel({ auth, onAuth, onProfileUpdate, onLogout, onC
                 <span className={styles.rowValue}>{formatDate(auth.user.lastLoginAt, lang)}</span>
               </div>
             </div>
+
+            {auth.user.plan !== 'paid' && (
+              <>
+                <div className={styles.nameEdit}>
+                  <input
+                    value={promoCode}
+                    onChange={e => setPromoCode(e.target.value)}
+                    placeholder={t('auth.promoPlaceholder')}
+                    disabled={busy}
+                    maxLength={40}
+                  />
+                  <button
+                    type="button"
+                    className={styles.ghostBtn}
+                    onClick={() => void redeem()}
+                    disabled={busy || !promoCode.trim()}
+                  >
+                    {t('auth.redeem')}
+                  </button>
+                </div>
+                {promoMsg && <div className={styles.promoOk}>{promoMsg}</div>}
+              </>
+            )}
 
             {error && <div className={styles.error}>{error}</div>}
 

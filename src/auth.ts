@@ -13,6 +13,8 @@ export interface AuthUser {
   name: string;
   createdAt: number | null;
   lastLoginAt: number | null;
+  plan: 'free' | 'paid';
+  planExpiresAt: number | null;
 }
 
 export interface AuthSession {
