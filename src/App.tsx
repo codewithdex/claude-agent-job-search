@@ -12,6 +12,8 @@ import type { ConversationSummary } from './types';
 import { I18nProvider, LangToggle, useT, MessageKeys } from './i18n';
 import ConversationSidebar from './components/ConversationSidebar';
 import AuthPanel from './components/AuthPanel';
+import JobsBoard from './components/JobsBoard';
+import { JobPosting, createBillingCheckout } from './jobs';
 import { AuthSession, AuthUser, loadAuth, logoutAccount, saveAuth } from './auth';
 import {
   INITIAL_FORM,
@@ -273,6 +275,34 @@ function AppInner() {
     });
   };
 
+  // ─── Job board ───
+  // "Tailor" on a job card loads its JD into the brief, switches the
+  // coaching mode to tailor_application, and scrolls back to the studio.
+  const handleTailorJob = (job: JobPosting) => {
+    setForm(current => ({
+      ...current,
+      task: 'tailor_application',
+      targetRole: job.title,
+      targetCompany: job.company,
+      jobDescription: `${job.title} — ${job.company} (${job.location})\n${job.url}\n\n${job.description}`,
+    }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleUpgrade = async () => {
+    if (!auth) {
+      setAuthOpen(true);
+      return;
+    }
+    try {
+      const { url } = await createBillingCheckout(auth.token, window.location.href, window.location.href);
+      window.location.href = url;
+    } catch {
+      // Stripe not configured yet → fall back to the promo-code path in the profile panel.
+      setAuthOpen(true);
+    }
+  };
+
   return (
     <main className={styles.shell}>
       <div className={styles.atmosphere} aria-hidden />
@@ -490,6 +520,14 @@ function AppInner() {
               )}
             </aside>
           </div>
+
+          <JobsBoard
+            auth={auth}
+            resume={form.resume}
+            onTailor={handleTailorJob}
+            onSignInRequest={() => setAuthOpen(true)}
+            onUpgradeRequest={() => void handleUpgrade()}
+          />
         </section>
       </div>
 
