@@ -6,9 +6,10 @@ POST /jobs-sync
   Returns: { stats per query set, catalog totals }
   Errors:  403 wrong secret · 503 provider not configured
 
-The ONLY place provider APIs are called. Trigger externally on a
-schedule (recommended: twice daily) via a native timer trigger in the
-Makers console, or a dedicated cron service (e.g. cron-job.org).
+The ONLY place provider APIs are called. Triggered twice daily
+(09:00 + 21:00 Asia/Singapore) by the native Makers scheduled tasks
+declared in edgeone.json (`schedules`), which POST {"secret": ...}.
+Manual runs (e.g. backfill) can use curl with either secret.
 
   backfill=false (default): incremental — created_max_age=1d catches
     everything CleanJobData indexed since the last sync (their
@@ -19,9 +20,13 @@ Sync configuration (Makers console env):
   CLEANJOBDATA_API_KEY  — provider key (required)
   JOB_SYNC_QUERIES      — semicolon-separated title queries
                           (default: product manager;software engineer;data analyst)
-  ADMIN_SECRET          — shared admin secret (required)
+  SYNC_SECRET           — dedicated token used by the edgeone.json schedules
+                          (single-purpose + rotatable; also committed in
+                          edgeone.json as the schedule payload)
+  ADMIN_SECRET          — shared admin secret (also accepted, for manual runs)
 """
 
+import hmac
 import json
 import os
 import sys
@@ -68,9 +73,16 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = _read_body(self.rfile, self.headers)
 
-        expected = os.environ.get("ADMIN_SECRET", "").strip()
+        valid_secrets = [
+            s for s in (
+                os.environ.get("SYNC_SECRET", "").strip(),
+                os.environ.get("ADMIN_SECRET", "").strip(),
+            ) if s
+        ]
         provided = str(body.get("secret") or "").strip()
-        if not expected or provided != expected:
+        if not valid_secrets or not any(
+            hmac.compare_digest(provided, s) for s in valid_secrets
+        ):
             self._write_json(403, {"status": "error", "message": "Forbidden."})
             return
 

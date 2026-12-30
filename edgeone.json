@@ -12,5 +12,27 @@
     "sandbox": {
       "timeout": 300
     }
-  }
+  },
+  "schedules": [
+    {
+      "name": "jobs-sync-morning",
+      "cron": "0 9 * * *",
+      "path": "/jobs-sync",
+      "method": "POST",
+      "payload": {
+        "secret": "ad94e07866685df5a212da59df17624e3157ee87570cd64457fb22cd2ab37522"
+      },
+      "timezone": "Asia/Singapore"
+    },
+    {
+      "name": "jobs-sync-evening",
+      "cron": "0 21 * * *",
+      "path": "/jobs-sync",
+      "method": "POST",
+      "payload": {
+        "secret": "ad94e07866685df5a212da59df17624e3157ee87570cd64457fb22cd2ab37522"
+      },
+      "timezone": "Asia/Singapore"
+    }
+  ]
 }
