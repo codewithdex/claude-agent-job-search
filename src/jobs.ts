@@ -42,6 +42,7 @@ export interface JobSearchResponse {
   jobs: JobPosting[];
   plan: 'free' | 'paid';
   usage: UsageInfo;
+  catalogUpdatedAt: number | null;
 }
 
 export class UsageLimitError extends Error {
@@ -95,4 +96,18 @@ export function createBillingCheckout(
   cancelUrl: string,
 ): Promise<{ url: string }> {
   return post<{ url: string }>('/billing-checkout', { token, successUrl, cancelUrl });
+}
+
+// ─── Catalog detail & bookmarks ───
+
+export function fetchJobDetail(token: string, jobId: string): Promise<{ job: JobPosting; saved: boolean }> {
+  return post<{ job: JobPosting; saved: boolean }>('/job-detail', { token, jobId });
+}
+
+export function setJobSaved(token: string, jobId: string, save: boolean): Promise<{ saved: string[] }> {
+  return post<{ saved: string[] }>('/job-save', { token, jobId, save });
+}
+
+export function fetchSavedJobs(token: string): Promise<{ jobs: JobPosting[] }> {
+  return post<{ jobs: JobPosting[] }>('/jobs-saved', { token });
 }

@@ -30,7 +30,8 @@ from _billing import (  # noqa: E402
     increment_usage,
     usage_payload,
 )
-from _jobs import enrich_jobs, search_jobs  # noqa: E402
+from _jobcatalog import catalog_search, load_meta  # noqa: E402
+from _jobs import enrich_jobs, search_jobs, tokenize  # noqa: E402
 
 logger = create_logger("job-search")
 
@@ -89,20 +90,32 @@ class handler(BaseHTTPRequestHandler):
                 })
                 return
 
-            jobs = enrich_jobs(search_jobs(query, location), resume)
+            # Read the synced catalog — never a live provider API.
+            # Mock provider is the dev fallback until the first sync runs.
+            meta = load_meta(store)
+            if meta:
+                raw_jobs = catalog_search(store, set(tokenize(query)), location)
+                source = "catalog"
+            else:
+                raw_jobs = search_jobs(query, location)
+                source = "mock-fallback"
+                logger.log("job-search: catalog empty, using mock provider fallback")
+
+            jobs = enrich_jobs(raw_jobs, resume)
 
             # A completed search consumes one credit (free plan only).
             if plan != PLAN_PAID:
                 increment_usage(store, record["userId"])
 
             logger.log(
-                f"job-search: user={record['email']!r} plan={plan} "
+                f"job-search: user={record['email']!r} plan={plan} source={source} "
                 f"query={query!r} location={location!r} results={len(jobs)}"
             )
             self._write_json(200, {
                 "jobs": jobs,
                 "plan": plan,
                 "usage": usage_payload(store, record["userId"], plan),
+                "catalogUpdatedAt": (meta or {}).get("updatedAt"),
             })
         except Exception as e:  # noqa: BLE001
             logger.error(f"job-search failed: err={e!r}")
